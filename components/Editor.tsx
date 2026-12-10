@@ -1,14 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, FolderOpen, RotateCw, Save, Trash2 } from "lucide-react";
 import { AuthSaveModal } from "./AuthSaveModal";
 import { CmInput } from "./CmInput";
 import { CatalogPanel, type CustomFurnitureDraft } from "./CatalogPanel";
 import { FloorCanvas } from "./FloorCanvas";
 import { InspectorPanel } from "./InspectorPanel";
+import { InstallAppButton } from "./InstallAppButton";
 import { PlansDrawer } from "./PlansDrawer";
-import { RoomPreview3D } from "./RoomPreview3D";
+import {
+  DEFAULT_CAMERA,
+  RoomPreview3D,
+  turnCamera,
+  type Camera,
+} from "./RoomPreview3D";
 import { TrazaLogo } from "./TrazaLogo";
 import {
   DEFAULT_PLAN,
@@ -31,20 +37,41 @@ import {
   saveUserPlan,
 } from "@/lib/supabase";
 import { readableSaveError } from "@/lib/messages";
-import type { CatalogEntry, FurnitureItem, RoomPlan, Rotation } from "@/lib/types";
+import { useOnlineStatus } from "@/lib/useOnlineStatus";
+import type { CatalogEntry, FurnitureItem, RoomPlan } from "@/lib/types";
 
 const DRAFT_KEY = "traza:draft";
+const VIEW_KEY = "traza:vista";
+
+interface StoredView {
+  mode: "2d" | "3d";
+  camera: Camera;
+}
+
+function readStoredView(): StoredView | null {
+  const raw = localStorage.getItem(VIEW_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredView>;
+    const camera = parsed.camera;
+    if (!camera || typeof camera.yaw !== "number" || typeof camera.pitch !== "number") return null;
+    return { mode: parsed.mode === "3d" ? "3d" : "2d", camera };
+  } catch {
+    return null;
+  }
+}
 
 type SaveState =
   | { status: "idle" }
   | { status: "saving" }
   | { status: "saved" }
+  | { status: "offline" }
   | { status: "error"; message: string };
 
 export function Editor() {
   const [plan, setPlan] = useState<RoomPlan>(DEFAULT_PLAN);
   const [preview3D, setPreview3D] = useState(false);
-  const [viewAngle, setViewAngle] = useState<Rotation>(0);
+  const [camera, setCamera] = useState<Camera>(DEFAULT_CAMERA);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placingItem, setPlacingItem] = useState<CatalogEntry | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -54,6 +81,10 @@ export function Editor() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
+  const online = useOnlineStatus();
+  /** Plano que falta subir cuando vuelva la conexión. */
+  const pendingUpload = useRef(false);
+  const latestPlan = useRef(plan);
 
   const collisions = useMemo(() => analyzeCollisions(plan), [plan]);
   const selectedItem = plan.items.find((item) => item.id === selectedId) ?? null;
@@ -70,8 +101,23 @@ export function Editor() {
   }, []);
 
   useEffect(() => {
+    latestPlan.current = plan;
     localStorage.setItem(DRAFT_KEY, JSON.stringify(plan));
   }, [plan]);
+
+  useEffect(() => {
+    const stored = readStoredView();
+    if (!stored) return;
+    setPreview3D(stored.mode === "3d");
+    setCamera(stored.camera);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(
+      VIEW_KEY,
+      JSON.stringify({ mode: preview3D ? "3d" : "2d", camera } satisfies StoredView),
+    );
+  }, [preview3D, camera]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -195,24 +241,55 @@ export function Editor() {
     }));
   }
 
-  async function handleSave() {
+  const uploadPlan = useCallback(
+    async (id: string, current: RoomPlan) => {
+      setSaveState({ status: "saving" });
+      try {
+        const saved = await saveUserPlan(id, current);
+        setPlan(saved);
+        setSaveState({ status: "saved" });
+        await refreshPlans(id);
+      } catch (error) {
+        if (!navigator.onLine) {
+          pendingUpload.current = true;
+          setSaveState({ status: "offline" });
+          return;
+        }
+        setSaveState({
+          status: "error",
+          message: readableSaveError(error instanceof Error ? error.message : ""),
+        });
+      }
+    },
+    [refreshPlans],
+  );
+
+  function handleSave() {
     if (!userId) {
       setAuthOpen(true);
       return;
     }
-    setSaveState({ status: "saving" });
-    try {
-      const saved = await saveUserPlan(userId, plan);
-      setPlan(saved);
-      setSaveState({ status: "saved" });
-      await refreshPlans(userId);
-    } catch (error) {
-      setSaveState({
-        status: "error",
-        message: readableSaveError(error instanceof Error ? error.message : ""),
-      });
+    if (!online) {
+      pendingUpload.current = true;
+      setSaveState({ status: "offline" });
+      return;
     }
+    uploadPlan(userId, plan);
   }
+
+  useEffect(() => {
+    if (!userId) return;
+
+    function retry() {
+      const id = userId;
+      if (!id || !pendingUpload.current) return;
+      pendingUpload.current = false;
+      uploadPlan(id, latestPlan.current);
+    }
+
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [userId, uploadPlan]);
 
   async function handleAuthSuccess() {
     setAuthOpen(false);
@@ -277,6 +354,9 @@ export function Editor() {
             {saveState.status === "saved" && (
               <span className="text-xs text-emerald-700">Guardado</span>
             )}
+            {saveState.status === "offline" && (
+              <span className="text-xs text-amber-700">Guardado en este dispositivo</span>
+            )}
             {saveState.status === "error" && (
               <button
                 type="button"
@@ -288,6 +368,7 @@ export function Editor() {
               </button>
             )}
 
+            <InstallAppButton />
             <button
               type="button"
               onClick={() => (userId ? setDrawerOpen(true) : setAuthOpen(true))}
@@ -308,10 +389,17 @@ export function Editor() {
         </div>
       </header>
 
-      {!isSupabaseConfigured() && (
+      {!online ? (
         <p className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-800">
-          Por ahora tu plano se guarda solo en este dispositivo.
+          Sin conexión. Puedes seguir dibujando: tu plano queda en este dispositivo y se sube
+          cuando vuelva internet.
         </p>
+      ) : (
+        !isSupabaseConfigured() && (
+          <p className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-800">
+            Por ahora tu plano se guarda solo en este dispositivo.
+          </p>
+        )
       )}
 
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 lg:flex-row">
@@ -365,10 +453,11 @@ export function Editor() {
               {preview3D ? (
                 <RoomPreview3D
                   plan={plan}
-                  angle={viewAngle}
+                  camera={camera}
                   selectedId={selectedId}
                   collisions={collisions}
                   onSelectItem={setSelectedId}
+                  onOrbit={setCamera}
                 />
               ) : (
                 <FloorCanvas
@@ -390,7 +479,7 @@ export function Editor() {
               {preview3D && (
                 <button
                   type="button"
-                  onClick={() => setViewAngle(nextRotation)}
+                  onClick={() => setCamera((current) => turnCamera(current, Math.PI / 2))}
                   className="mr-auto inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-emerald-700"
                 >
                   <RotateCw className="h-4 w-4" aria-hidden="true" />

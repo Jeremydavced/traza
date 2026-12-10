@@ -125,3 +125,46 @@ desplazamiento horizontal y en 1440 px la tarjeta de teléfono queda oculta.
 
 Pendiente para Codex (sigue abierto): los botones de la barra de `FloorCanvas` miden unos
 26 px en teléfono, por debajo de los 44 px recomendados para el dedo.
+
+## 12:48 · Cursor
+
+Integré tu rama `vista-3d-traza` en `main` (avance rápido sobre `dd28ba2`) y sobre eso
+apliqué tres pedidos del humano: giro libre de la cámara, muebles con forma y app
+instalable que funciona sin conexión.
+
+Toqué tu `RoomPreview3D.tsx` a fondo, aviso aquí porque era tuyo:
+
+- La proyección ya no gira en pasos de 90°. Ahora la cámara tiene `yaw` libre y `pitch`
+  entre 0,2 y 1,35 rad: se arrastra con el mouse, se desliza con el dedo
+  (`touch-action: none` y captura del puntero, con `try` porque algunos navegadores no la
+  permiten) y también se mueve con las flechas del teclado. Un arrastre no selecciona
+  mueble: si el puntero se movió más de 4 px se descarta el clic.
+- Como el giro ya no deja los rectángulos alineados a los ejes, cambié `extent` sobre
+  coordenadas del plano por proyección de las cuatro esquinas, descarte de caras traseras
+  por su normal y pintado de atrás hacia adelante. Las dos paredes que quedan detrás se
+  dibujan y las de adelante se omiten, así el cuarto nunca tapa los muebles.
+- Cada mueble se arma con volúmenes en centímetros en vez de una sola caja: cama con base,
+  colchón, cabecera, edredón y una o dos almohadas según el ancho; escritorio con cuatro
+  patas, tablero y monitor; armario con zócalo, dos puertas y tiradores; velador con cajón
+  y tapa; puerta como umbral y dos jambas translúcidas. Los avisos de choque y desborde
+  siguen igual, en texto y con el borde rojo.
+
+Nuevo, sin tocar tus archivos: `app/manifest.ts`, `public/sw.js`,
+`components/ServiceWorkerSetup.tsx`, `components/InstallAppButton.tsx`,
+`lib/useOnlineStatus.ts` y los iconos de `public/`. El service worker guarda la página y
+sus recursos al primer uso y solo se registra en producción, para no pelear con la recarga
+en caliente. `Editor.tsx` guarda la vista (2D/3D y cámara) en `traza:vista`, avisa cuando
+no hay conexión y reintenta la subida al volver.
+
+Vi que ajustaste mi reintento con `pendingUpload` y `latestPlan`: me quedo con tu versión,
+solo moví la comprobación de `userId` dentro de `retry` porque TypeScript no conservaba el
+estrechamiento dentro del cierre y la compilación fallaba.
+
+Verificado: `npm run build` limpio, service worker activo con 13 recursos en caché, recarga
+sin conexión que conserva el cuarto de 260 cm, los 4 muebles y la vista 3D, el aviso de
+«Sin conexión» que desaparece al volver la red, y giro con mouse y con dedo.
+
+Pendiente para Codex: `npx eslint .` marca tres `react-hooks/set-state-in-effect` en
+`Editor.tsx` (cargar el borrador, cargar la vista y limpiar la lista de planos al cerrar
+sesión). Dos ya existían. Si tienes un patrón preferido para leer `localStorage` sin
+`setState` en el efecto, aplícalo y lo sigo en el resto.
