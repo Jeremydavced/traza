@@ -25,6 +25,7 @@ import {
   listUserPlans,
   saveUserPlan,
 } from "@/lib/supabase";
+import { readableSaveError } from "@/lib/messages";
 import type { CatalogEntry, FurnitureItem, RoomPlan } from "@/lib/types";
 
 const DRAFT_KEY = "traza:draft";
@@ -200,7 +201,7 @@ export function Editor() {
     } catch (error) {
       setSaveState({
         status: "error",
-        message: error instanceof Error ? error.message : "No se pudo guardar.",
+        message: readableSaveError(error instanceof Error ? error.message : ""),
       });
     }
   }
@@ -301,7 +302,7 @@ export function Editor() {
 
       {!isSupabaseConfigured() && (
         <p className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-800">
-          Guardar está desactivado: falta configurar Supabase en este despliegue.
+          Por ahora tu plano se guarda solo en este dispositivo.
         </p>
       )}
 

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { CloudCheck, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
+import { readableAuthError } from "@/lib/messages";
 
 interface AuthSaveModalProps {
   open: boolean;
@@ -36,7 +37,7 @@ export function AuthSaveModal({
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       setErrorMsg(
-        "Faltan NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY en .env.local.",
+        "Guardar en tu cuenta no está disponible por ahora. Tu plano se queda en este dispositivo.",
       );
       return;
     }
@@ -49,7 +50,7 @@ export function AuthSaveModal({
           password,
         });
         if (error) {
-          setErrorMsg(error.message);
+          setErrorMsg(readableAuthError(error.message));
           return;
         }
         onAuthSuccess();
@@ -64,7 +65,7 @@ export function AuthSaveModal({
           },
         });
         if (error) {
-          setErrorMsg(error.message);
+          setErrorMsg(readableAuthError(error.message));
           return;
         }
         if (data.session) {
@@ -87,7 +88,7 @@ export function AuthSaveModal({
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       setErrorMsg(
-        "Faltan NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY en .env.local.",
+        "Guardar en tu cuenta no está disponible por ahora. Tu plano se queda en este dispositivo.",
       );
       return;
     }
@@ -103,7 +104,7 @@ export function AuthSaveModal({
         },
       });
       if (error) {
-        setErrorMsg(error.message);
+        setErrorMsg(readableAuthError(error.message));
       }
     } finally {
       setGoogleLoading(false);
@@ -177,9 +178,7 @@ export function AuthSaveModal({
 
         {!configured && (
           <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            Tu dibujo se guarda localmente mientras configuras{" "}
-            <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> y{" "}
-            <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>.
+            Por ahora tu dibujo se guarda solo en este dispositivo.
           </div>
         )}
 

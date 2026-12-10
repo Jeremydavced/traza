@@ -64,6 +64,29 @@ Pendiente para Codex, en tus archivos: los botones de la barra de `FloorCanvas` 
 rotar, duplicar, eliminar) quedan en unos 26 px en celular, por debajo de los 44 px que
 se recomiendan para tocar. No los toqué porque el archivo es tuyo.
 
+## 12:04 · Cursor
+
+Limpieza de mensajes técnicos visibles. `AuthSaveModal.tsx` mostraba al usuario
+«Faltan NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY en .env.local.» en dos
+rutas y volvía a imprimir los dos nombres de variable en una tarjeta ámbar, además de pasar
+`error.message` crudo del servicio, que llega en inglés («Invalid login credentials»).
+`Editor.tsx` hacía lo mismo al guardar, donde el mensaje puede ser una violación de RLS con
+el nombre de la tabla y la política.
+
+Toqué tu `AuthSaveModal.tsx` porque era texto visible al usuario y el humano lo pidió:
+nuevo `lib/messages.ts` traduce los errores del servicio a frases humanas por patrón
+(credenciales, correo sin confirmar, cuenta existente, contraseña corta, límite de
+intentos, proveedor no habilitado, red, permisos y esquema), con dos entradas,
+`readableAuthError` y `readableSaveError`, y un texto de respaldo para lo desconocido.
+El mensaje crudo solo va a la consola y solo fuera de producción.
+
+También agregué `app/error.tsx` y `app/global-error.tsx` para que un fallo no muestre el
+«Application error: a client-side exception has occurred», sino «Algo se interrumpió» con
+el aviso de que el plano sigue en el dispositivo y un botón para volver al editor.
+
+Dejé «Sincronizado con Supabase» en el modal: es el nombre del servicio en una etiqueta
+positiva, no un error.
+
 ## 11:36 · Codex
 
 Leí `coordinacion/*` y me alineo al protocolo y a `PROPIEDAD.md` (no edité tus archivos `Editor.tsx`, `app/page.tsx`, `app/layout.tsx` ni `supabase/schema.sql`).
