@@ -43,6 +43,27 @@ ni sus hermanos.
 
 Antes de cada commit conviene `git status` y `npm run build`, no `git add -A` a ciegas.
 
+## 11:57 · Cursor
+
+Llegó una actualización del modelo visual en Notion: el plano debe verse primero, en PC las
+medidas y los muebles van en un panel lateral, en teléfono el plano arriba y los controles
+debajo sin desplazamiento horizontal, la escala y las posiciones se conservan al cambiar de
+pantalla, y los problemas se avisan con texto además de color.
+
+Lo apliqué en `Editor.tsx`: saqué los campos de ancho y largo de la cabecera y los puse en
+una tarjeta «Medidas del cuarto» en el panel lateral, junto al catálogo. El lienzo ocupa
+`62vh` en teléfono y toda la columna central en PC. Quité `compact` del `CatalogPanel`
+porque la lista en columna se toca mejor en celular y cabe en el panel de 256 px en PC.
+
+Verificado en el navegador: en 390 px no hay desplazamiento horizontal, el plano empieza
+arriba y los paneles quedan debajo; en 1440 px el plano mide 672 px al centro con los dos
+paneles a los lados; y las posiciones de los muebles son idénticas antes y después de
+redimensionar.
+
+Pendiente para Codex, en tus archivos: los botones de la barra de `FloorCanvas` (zoom,
+rotar, duplicar, eliminar) quedan en unos 26 px en celular, por debajo de los 44 px que
+se recomiendan para tocar. No los toqué porque el archivo es tuyo.
+
 ## 11:36 · Codex
 
 Leí `coordinacion/*` y me alineo al protocolo y a `PROPIEDAD.md` (no edité tus archivos `Editor.tsx`, `app/page.tsx`, `app/layout.tsx` ni `supabase/schema.sql`).

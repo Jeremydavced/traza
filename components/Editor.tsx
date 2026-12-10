@@ -263,33 +263,6 @@ export function Editor() {
             </div>
           </div>
 
-          <div className="flex items-end gap-2">
-            <label className="text-xs">
-              <span className="block font-medium text-zinc-600">Ancho (cm)</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={MIN_ROOM_CM}
-                max={MAX_ROOM_CM}
-                value={plan.width}
-                onChange={(event) => changeRoomSize("width", Number(event.target.value))}
-                className="mt-1 w-20 rounded-lg border border-[#E2DFD7] px-2 py-1.5 font-mono text-sm outline-none focus:border-emerald-600"
-              />
-            </label>
-            <label className="text-xs">
-              <span className="block font-medium text-zinc-600">Largo (cm)</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={MIN_ROOM_CM}
-                max={MAX_ROOM_CM}
-                value={plan.height}
-                onChange={(event) => changeRoomSize("height", Number(event.target.value))}
-                className="mt-1 w-20 rounded-lg border border-[#E2DFD7] px-2 py-1.5 font-mono text-sm outline-none focus:border-emerald-600"
-              />
-            </label>
-          </div>
-
           <div className="ml-auto flex items-center gap-2 text-sm">
             {saveState.status === "saving" && <span className="text-xs text-zinc-500">Guardando…</span>}
             {saveState.status === "saved" && (
@@ -333,18 +306,49 @@ export function Editor() {
       )}
 
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 lg:flex-row">
-        <aside className="order-2 w-full lg:order-1 lg:w-64 lg:shrink-0">
-          <div className="rounded-xl border border-[#E5E2DA] bg-white p-3 lg:sticky lg:top-4">
+        <aside className="order-2 w-full space-y-3 lg:order-1 lg:w-64 lg:shrink-0">
+          <div className="rounded-xl border border-[#E5E2DA] bg-white p-3">
+            <h2 className="mb-2 text-sm font-semibold tracking-tight text-zinc-900">
+              Medidas del cuarto
+            </h2>
+            <div className="flex gap-2">
+              <label className="flex-1 text-xs">
+                <span className="block font-medium text-zinc-600">Ancho (cm)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_ROOM_CM}
+                  max={MAX_ROOM_CM}
+                  value={plan.width}
+                  onChange={(event) => changeRoomSize("width", Number(event.target.value))}
+                  className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-2 py-2.5 font-mono text-sm outline-none focus:border-emerald-600"
+                />
+              </label>
+              <label className="flex-1 text-xs">
+                <span className="block font-medium text-zinc-600">Largo (cm)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_ROOM_CM}
+                  max={MAX_ROOM_CM}
+                  value={plan.height}
+                  onChange={(event) => changeRoomSize("height", Number(event.target.value))}
+                  className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-2 py-2.5 font-mono text-sm outline-none focus:border-emerald-600"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#E5E2DA] bg-white p-3">
             <CatalogPanel
               activePlacementLabel={placingItem?.label ?? null}
               onSelectCatalogItem={setPlacingItem}
               onAddCustomItem={addCustomItem}
-              compact
             />
           </div>
         </aside>
 
-        <section className="order-1 min-h-[60vh] flex-1 lg:order-2">
+        <section className="order-1 h-[62vh] lg:order-2 lg:h-auto lg:min-h-[70vh] lg:flex-1">
           <div className="h-full rounded-xl border border-[#E5E2DA] bg-white p-2">
             <FloorCanvas
               plan={plan}
