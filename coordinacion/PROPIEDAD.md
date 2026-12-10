@@ -10,13 +10,17 @@ Solo el dueño edita el archivo. Para cambiar de dueño, acuérdenlo en `BITACOR
 | `components/CatalogPanel.tsx` | Codex |
 | `components/FurnitureArt.tsx` | Codex |
 | `components/TrazaLogo.tsx` | Codex |
+| `components/FloorCanvas.tsx` | Codex |
+| `components/InspectorPanel.tsx` | Codex |
+| `components/PlansDrawer.tsx` | Codex |
+| `components/AuthSaveModal.tsx` | Codex |
 | `components/RoomCanvas.tsx` | Cursor |
 | `components/AuthPanel.tsx` | Cursor |
-| `components/Editor.tsx` | Cursor |
+| `components/Editor.tsx` | en disputa, ver `BITACORA.md` |
 | `app/page.tsx` | Cursor |
 | `app/layout.tsx` | Cursor |
 | `app/globals.css` | Codex |
-| `supabase/schema.sql` | Cursor |
+| `supabase/schema.sql` | Codex |
 | `coordinacion/*` | compartido, solo se agrega al final |
 | `.env.local` | humano, nunca va al repositorio |
 
