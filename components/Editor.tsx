@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FolderOpen, RotateCw, Save, Trash2 } from "lucide-react";
+import { Box, FolderOpen, RotateCw, Save, Trash2 } from "lucide-react";
 import { AuthSaveModal } from "./AuthSaveModal";
 import { CmInput } from "./CmInput";
 import { CatalogPanel, type CustomFurnitureDraft } from "./CatalogPanel";
 import { FloorCanvas } from "./FloorCanvas";
 import { InspectorPanel } from "./InspectorPanel";
 import { PlansDrawer } from "./PlansDrawer";
+import { RoomPreview3D } from "./RoomPreview3D";
 import { TrazaLogo } from "./TrazaLogo";
 import {
   DEFAULT_PLAN,
@@ -30,7 +31,7 @@ import {
   saveUserPlan,
 } from "@/lib/supabase";
 import { readableSaveError } from "@/lib/messages";
-import type { CatalogEntry, FurnitureItem, RoomPlan } from "@/lib/types";
+import type { CatalogEntry, FurnitureItem, RoomPlan, Rotation } from "@/lib/types";
 
 const DRAFT_KEY = "traza:draft";
 
@@ -42,6 +43,8 @@ type SaveState =
 
 export function Editor() {
   const [plan, setPlan] = useState<RoomPlan>(DEFAULT_PLAN);
+  const [preview3D, setPreview3D] = useState(false);
+  const [viewAngle, setViewAngle] = useState<Rotation>(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placingItem, setPlacingItem] = useState<CatalogEntry | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -347,27 +350,66 @@ export function Editor() {
           <div className="rounded-xl border border-[#E5E2DA] bg-white p-3">
             <CatalogPanel
               activePlacementLabel={placingItem?.label ?? null}
-              onSelectCatalogItem={setPlacingItem}
+              onSelectCatalogItem={(item) => {
+                if (item) setPreview3D(false);
+                setPlacingItem(item);
+              }}
               onAddCustomItem={addCustomItem}
             />
           </div>
         </aside>
 
-        <section className="order-1 h-[62vh] lg:order-2 lg:h-auto lg:min-h-[70vh] lg:flex-1">
-          <div className="h-full rounded-xl border border-[#E5E2DA] bg-white p-2">
-            <FloorCanvas
-              plan={plan}
-              selectedId={selectedId}
-              collisions={collisions}
-              placingItem={placingItem}
-              onSelectItem={setSelectedId}
-              onMoveItem={moveItem}
-              onPlaceItemAt={placeItemAt}
-              onCancelPlacement={() => setPlacingItem(null)}
-              onRotateSelected={rotateSelected}
-              onDuplicateSelected={duplicateSelected}
-              onDeleteSelected={() => selectedItem && deleteItem(selectedItem.id)}
-            />
+        <section aria-label="Hoja del plano" className="order-1 h-[62vh] min-w-0 lg:order-2 lg:h-auto lg:min-h-[70vh] lg:flex-1">
+          <div className="flex h-full min-w-0 flex-col rounded-xl border border-[#E5E2DA] bg-white p-2">
+            <div id="traza-plan-view" className="min-h-0 flex-1">
+              {preview3D ? (
+                <RoomPreview3D
+                  plan={plan}
+                  angle={viewAngle}
+                  selectedId={selectedId}
+                  collisions={collisions}
+                  onSelectItem={setSelectedId}
+                />
+              ) : (
+                <FloorCanvas
+                  plan={plan}
+                  selectedId={selectedId}
+                  collisions={collisions}
+                  placingItem={placingItem}
+                  onSelectItem={setSelectedId}
+                  onMoveItem={moveItem}
+                  onPlaceItemAt={placeItemAt}
+                  onCancelPlacement={() => setPlacingItem(null)}
+                  onRotateSelected={rotateSelected}
+                  onDuplicateSelected={duplicateSelected}
+                  onDeleteSelected={() => selectedItem && deleteItem(selectedItem.id)}
+                />
+              )}
+            </div>
+            <div className="flex shrink-0 items-center justify-end gap-2 px-1 pt-1.5">
+              {preview3D && (
+                <button
+                  type="button"
+                  onClick={() => setViewAngle(nextRotation)}
+                  className="mr-auto inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-emerald-700"
+                >
+                  <RotateCw className="h-4 w-4" aria-hidden="true" />
+                  Girar vista
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setPlacingItem(null);
+                  setPreview3D((current) => !current);
+                }}
+                aria-controls="traza-plan-view"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                <Box className="h-4 w-4" aria-hidden="true" />
+                {preview3D ? "Volver a 2D" : "Ver en 3D"}
+              </button>
+            </div>
           </div>
         </section>
 
