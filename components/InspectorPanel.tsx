@@ -8,6 +8,7 @@ import {
   clamp,
   getCollisionMessage,
 } from "@/lib/geometry";
+import { CmInput } from "./CmInput";
 import type {
   FurnitureItem,
   ItemCollision,
@@ -109,19 +110,11 @@ export function InspectorPanel({
                 <label className="flex items-center justify-between rounded-xl border border-[#E5E2DA] bg-white px-3 py-2">
                   <span className="text-xs text-zinc-500">Ancho</span>
                   <div className="flex items-center gap-1">
-                    <input
-                      type="number"
+                    <CmInput
+                      value={selectedItem.width}
                       min={MIN_FURNITURE_CM}
                       max={MAX_FURNITURE_CM}
-                      value={selectedItem.width}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        if (!Number.isNaN(val)) {
-                          onUpdateItem(selectedItem.id, {
-                            width: clamp(Math.round(val), MIN_FURNITURE_CM, MAX_FURNITURE_CM),
-                          });
-                        }
-                      }}
+                      onCommit={(next) => onUpdateItem(selectedItem.id, { width: next })}
                       className="w-16 text-right font-mono text-sm font-medium text-zinc-900 outline-none"
                     />
                     <span className="font-mono text-xs text-zinc-400">cm</span>
@@ -131,19 +124,11 @@ export function InspectorPanel({
                 <label className="flex items-center justify-between rounded-xl border border-[#E5E2DA] bg-white px-3 py-2">
                   <span className="text-xs text-zinc-500">Largo</span>
                   <div className="flex items-center gap-1">
-                    <input
-                      type="number"
+                    <CmInput
+                      value={selectedItem.height}
                       min={MIN_FURNITURE_CM}
                       max={MAX_FURNITURE_CM}
-                      value={selectedItem.height}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        if (!Number.isNaN(val)) {
-                          onUpdateItem(selectedItem.id, {
-                            height: clamp(Math.round(val), MIN_FURNITURE_CM, MAX_FURNITURE_CM),
-                          });
-                        }
-                      }}
+                      onCommit={(next) => onUpdateItem(selectedItem.id, { height: next })}
                       className="w-16 text-right font-mono text-sm font-medium text-zinc-900 outline-none"
                     />
                     <span className="font-mono text-xs text-zinc-400">cm</span>

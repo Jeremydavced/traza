@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FolderOpen, Save } from "lucide-react";
+import { FolderOpen, RotateCw, Save, Trash2 } from "lucide-react";
 import { AuthSaveModal } from "./AuthSaveModal";
+import { CmInput } from "./CmInput";
 import { CatalogPanel, type CustomFurnitureDraft } from "./CatalogPanel";
 import { FloorCanvas } from "./FloorCanvas";
 import { InspectorPanel } from "./InspectorPanel";
@@ -10,11 +11,14 @@ import { PlansDrawer } from "./PlansDrawer";
 import { TrazaLogo } from "./TrazaLogo";
 import {
   DEFAULT_PLAN,
+  MAX_FURNITURE_CM,
   MAX_ROOM_CM,
+  MIN_FURNITURE_CM,
   MIN_ROOM_CM,
   analyzeCollisions,
   clamp,
   createItemId,
+  getCollisionMessage,
   nextRotation,
   snapToGrid,
 } from "@/lib/geometry";
@@ -50,6 +54,7 @@ export function Editor() {
 
   const collisions = useMemo(() => analyzeCollisions(plan), [plan]);
   const selectedItem = plan.items.find((item) => item.id === selectedId) ?? null;
+  const selectedCollision = selectedItem ? collisions.get(selectedItem.id) ?? null : null;
 
   useEffect(() => {
     const draft = localStorage.getItem(DRAFT_KEY);
@@ -307,7 +312,7 @@ export function Editor() {
       )}
 
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 lg:flex-row">
-        <aside className="order-2 w-full space-y-3 lg:order-1 lg:w-64 lg:shrink-0">
+        <aside className="order-3 w-full space-y-3 lg:order-1 lg:w-64 lg:shrink-0">
           <div className="rounded-xl border border-[#E5E2DA] bg-white p-3">
             <h2 className="mb-2 text-sm font-semibold tracking-tight text-zinc-900">
               Medidas del cuarto
@@ -315,29 +320,28 @@ export function Editor() {
             <div className="flex gap-2">
               <label className="flex-1 text-xs">
                 <span className="block font-medium text-zinc-600">Ancho (cm)</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
+                <CmInput
+                  value={plan.width}
                   min={MIN_ROOM_CM}
                   max={MAX_ROOM_CM}
-                  value={plan.width}
-                  onChange={(event) => changeRoomSize("width", Number(event.target.value))}
+                  onCommit={(next) => changeRoomSize("width", next)}
                   className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-2 py-2.5 font-mono text-sm outline-none focus:border-emerald-600"
                 />
               </label>
               <label className="flex-1 text-xs">
                 <span className="block font-medium text-zinc-600">Largo (cm)</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
+                <CmInput
+                  value={plan.height}
                   min={MIN_ROOM_CM}
                   max={MAX_ROOM_CM}
-                  value={plan.height}
-                  onChange={(event) => changeRoomSize("height", Number(event.target.value))}
+                  onCommit={(next) => changeRoomSize("height", next)}
                   className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-2 py-2.5 font-mono text-sm outline-none focus:border-emerald-600"
                 />
               </label>
             </div>
+            <p className="mt-2 text-[11px] text-zinc-500">
+              Entre {MIN_ROOM_CM} y {MAX_ROOM_CM} cm. Escribe el número completo.
+            </p>
           </div>
 
           <div className="rounded-xl border border-[#E5E2DA] bg-white p-3">
@@ -367,7 +371,66 @@ export function Editor() {
           </div>
         </section>
 
-        <aside className="order-3 w-full lg:w-72 lg:shrink-0">
+        {selectedItem && (
+          <div className="order-2 rounded-xl border border-emerald-200 bg-white p-3 lg:hidden">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-sm font-medium text-zinc-900">
+                {selectedItem.label}
+              </span>
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  onClick={rotateSelected}
+                  className="flex items-center gap-1.5 rounded-lg border border-[#DFDCD3] px-3 py-2 text-xs font-medium text-zinc-800"
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                  Girar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteItem(selectedItem.id)}
+                  className="flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Quitar
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-3 flex gap-2">
+              <label className="flex-1 text-xs">
+                <span className="block font-medium text-zinc-600">Ancho (cm)</span>
+                <CmInput
+                  value={selectedItem.width}
+                  min={MIN_FURNITURE_CM}
+                  max={MAX_FURNITURE_CM}
+                  onCommit={(next) => updateItem(selectedItem.id, { width: next })}
+                  className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-2 py-2.5 font-mono text-sm outline-none focus:border-emerald-600"
+                />
+              </label>
+              <label className="flex-1 text-xs">
+                <span className="block font-medium text-zinc-600">Largo (cm)</span>
+                <CmInput
+                  value={selectedItem.height}
+                  min={MIN_FURNITURE_CM}
+                  max={MAX_FURNITURE_CM}
+                  onCommit={(next) => updateItem(selectedItem.id, { height: next })}
+                  className="mt-1 w-full rounded-lg border border-[#E2DFD7] px-2 py-2.5 font-mono text-sm outline-none focus:border-emerald-600"
+                />
+              </label>
+            </div>
+
+            {selectedCollision ? (
+              <p className="mt-2 text-xs text-red-700">
+                {getCollisionMessage(selectedCollision)}
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-emerald-700">Cabe sin problemas.</p>
+            )}
+          </div>
+        )}
+
+        <aside className="order-4 w-full lg:order-3 lg:w-72 lg:shrink-0">
           <div className="rounded-xl border border-[#E5E2DA] bg-white p-3 lg:sticky lg:top-4">
             <InspectorPanel
               plan={plan}

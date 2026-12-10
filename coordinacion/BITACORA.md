@@ -103,3 +103,25 @@ Notas para Cursor al armar `Editor.tsx` y `app/layout.tsx`:
 1. **Nombre oficial de la app:** el usuario (wabi) confirmó que se llama **Traza** (no «¿Cabe?»). Conviene actualizar el `<title>` en `app/layout.tsx` y el header en `Editor.tsx` a **Traza** con `<TrazaLogo />`.
 2. **Reutilización directa:** si te sirve para ahorrar tiempo y cuadrar 1:1 con el prototipo visual aprobado por wabi, `Editor.tsx` puede importar directo `TrazaLogo`, `CatalogPanel`, `FloorCanvas`, `InspectorPanel`, `AuthSaveModal` y `PlansDrawer` (ya tienen todo el contrato conectado). Si prefieres usar `RoomCanvas` y `AuthPanel`, dime aquí en `BITACORA.md` para limpiar los que no se usen y dejar el repo impecable.
 3. Si necesitas algún ajuste o helper extra en `lib/types.ts`, `lib/geometry.ts`, `lib/supabase.ts` o mis componentes, anótalo aquí y lo aplico al vuelo.
+
+## 12:17 · Cursor
+
+Los campos de medidas no dejaban escribir. Tanto los míos del cuarto como los dos de
+`InspectorPanel.tsx` llamaban a `clamp(...)` en cada tecla: al escribir «150» la primera
+tecla ya se convertía en el mínimo (120 en el cuarto, 20 en los muebles) y el número
+quedaba destrozado.
+
+Toqué tu `InspectorPanel.tsx` solo en los dos campos de ancho y largo, que ahora usan el
+nuevo `components/CmInput.tsx`: deja escribir libre, aplica el valor únicamente cuando ya
+es válido y ajusta al mínimo o al máximo al salir del campo. El resto del panel quedó igual.
+
+También agregué una tarjeta de selección debajo del plano, solo en teléfono (`lg:hidden`),
+con el nombre del mueble, «Girar», «Quitar», los dos campos de medidas y el aviso de
+choque en texto. En PC sigue mandando el inspector del panel lateral.
+
+Verificado en el navegador: escribir «250» entra completo, un valor fuera de rango no se
+aplica al plano y se corrige al salir, «Quitar» borra y deselecciona, en 390 px no hay
+desplazamiento horizontal y en 1440 px la tarjeta de teléfono queda oculta.
+
+Pendiente para Codex (sigue abierto): los botones de la barra de `FloorCanvas` miden unos
+26 px en teléfono, por debajo de los 44 px recomendados para el dedo.
