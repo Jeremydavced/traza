@@ -68,14 +68,24 @@ type SaveState =
   | { status: "offline" }
   | { status: "error"; message: string };
 
-export function Editor() {
+export interface EditorAuth {
+  loaded: boolean;
+  userId: string | null;
+  userEmail: string | null;
+  getToken: () => Promise<string | null>;
+  openSignIn: () => void;
+  signOut: () => Promise<void>;
+}
+export function Editor({ auth }: { auth?: EditorAuth }) {
+  const userId = auth?.userId ?? null;
+  const userEmail = auth?.userEmail ?? null;
+  const getToken = auth?.getToken;
+  const supabase = useMemo(() => getToken ? getSupabaseBrowserClient(getToken) : null, [getToken]);
   const [plan, setPlan] = useState<RoomPlan>(DEFAULT_PLAN);
   const [preview3D, setPreview3D] = useState(false);
   const [camera, setCamera] = useState<Camera>(DEFAULT_CAMERA);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [placingItem, setPlacingItem] = useState<CatalogEntry | null>(null);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
   const [plans, setPlans] = useState<RoomPlan[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -119,28 +129,11 @@ export function Editor() {
     );
   }, [preview3D, camera]);
 
-  useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
-
-    supabase.auth.getSession().then(({ data }) => {
-      setUserId(data.session?.user.id ?? null);
-      setUserEmail(data.session?.user.email ?? null);
-    });
-
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserId(session?.user.id ?? null);
-      setUserEmail(session?.user.email ?? null);
-    });
-
-    return () => data.subscription.unsubscribe();
-  }, []);
-
   const refreshPlans = useCallback(
-    async (id: string) => {
+    async () => {
       setLoadingPlans(true);
       try {
-        const saved = await listUserPlans(id);
+        const saved = await listUserPlans(supabase);
         setPlans(saved);
         return saved;
       } catch {
@@ -149,7 +142,7 @@ export function Editor() {
         setLoadingPlans(false);
       }
     },
-    [],
+    [supabase],
   );
 
   useEffect(() => {
@@ -157,7 +150,7 @@ export function Editor() {
       setPlans([]);
       return;
     }
-    refreshPlans(userId);
+    refreshPlans();
   }, [userId, refreshPlans]);
 
   const placeItemAt = useCallback((entry: CatalogEntry, x: number, y: number) => {
@@ -242,13 +235,14 @@ export function Editor() {
   }
 
   const uploadPlan = useCallback(
-    async (id: string, current: RoomPlan) => {
+    async (current: RoomPlan) => {
+      if (!userId) return;
       setSaveState({ status: "saving" });
       try {
-        const saved = await saveUserPlan(id, current);
+        const saved = await saveUserPlan(supabase, userId, current);
         setPlan(saved);
         setSaveState({ status: "saved" });
-        await refreshPlans(id);
+        await refreshPlans();
       } catch (error) {
         if (!navigator.onLine) {
           pendingUpload.current = true;
@@ -261,7 +255,7 @@ export function Editor() {
         });
       }
     },
-    [refreshPlans],
+    [refreshPlans, supabase, userId],
   );
 
   function handleSave() {
@@ -274,7 +268,7 @@ export function Editor() {
       setSaveState({ status: "offline" });
       return;
     }
-    uploadPlan(userId, plan);
+    uploadPlan(plan);
   }
 
   useEffect(() => {
@@ -284,27 +278,20 @@ export function Editor() {
       const id = userId;
       if (!id || !pendingUpload.current) return;
       pendingUpload.current = false;
-      uploadPlan(id, latestPlan.current);
+      uploadPlan(latestPlan.current);
     }
 
     window.addEventListener("online", retry);
     return () => window.removeEventListener("online", retry);
   }, [userId, uploadPlan]);
 
-  async function handleAuthSuccess() {
-    setAuthOpen(false);
-    const supabase = getSupabaseBrowserClient();
-    const { data } = (await supabase?.auth.getUser()) ?? { data: { user: null } };
-    if (data.user) {
-      setUserId(data.user.id);
-      setUserEmail(data.user.email ?? null);
-    }
-  }
-
   async function handleSignOut() {
-    await getSupabaseBrowserClient()?.auth.signOut();
-    setUserId(null);
-    setUserEmail(null);
+    const current = latestPlan.current;
+    const localDraft = current.id ? { ...DEFAULT_PLAN, id: undefined, items: [] } : current;
+    pendingUpload.current = false;
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(localDraft));
+    setPlan(localDraft);
+    await auth?.signOut();
     setPlans([]);
     setDrawerOpen(false);
     setSaveState({ status: "idle" });
@@ -326,8 +313,8 @@ export function Editor() {
 
   async function handleDeletePlan(planId: string) {
     if (!userId) return;
-    await deleteUserPlan(userId, planId);
-    const remaining = await refreshPlans(userId);
+    await deleteUserPlan(supabase, planId);
+    const remaining = await refreshPlans();
     if (plan.id === planId) {
       const next = remaining[0];
       setPlan(next ?? { ...DEFAULT_PLAN, id: undefined, items: [] });
@@ -593,9 +580,10 @@ export function Editor() {
       />
 
       <AuthSaveModal
-        open={authOpen}
+        open={authOpen && !userId}
         onClose={() => setAuthOpen(false)}
-        onAuthSuccess={handleAuthSuccess}
+        canSignIn={Boolean(auth?.loaded)}
+        onSignIn={() => { setAuthOpen(false); auth?.openSignIn(); }}
       />
     </div>
   );

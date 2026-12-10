@@ -6,14 +6,14 @@
  * que el dibujo sigue ahí aunque no haya internet.
  */
 
-const CACHE = "traza-v1";
+const CACHE = "traza-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icono-192.png", "/icono-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
+      .then((cache) => cache.addAll(SHELL.map((path) => new Request(path, { credentials: "omit" }))))
       .catch(() => undefined)
       .then(() => self.skipWaiting()),
   );
@@ -31,15 +31,17 @@ self.addEventListener("activate", (event) => {
 function isReusable(request) {
   if (request.method !== "GET") return false;
   const url = new URL(request.url);
-  return url.origin === self.location.origin && !url.pathname.startsWith("/api");
+  if (url.origin !== self.location.origin) return false;
+  if (request.mode === "navigate") return url.pathname === "/" && !url.search;
+  return url.pathname.startsWith("/_next/static/") || (SHELL.includes(url.pathname) && url.pathname !== "/");
 }
 
 async function pageFirst(request) {
   const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(request);
-    if (response.ok) cache.put(request, response.clone());
-    return response;
+    // La versión en línea puede incluir datos de sesión. Solo conservamos
+    // el documento sin credenciales guardado al instalar.
+    return await fetch(request);
   } catch (error) {
     const stored = (await cache.match(request)) ?? (await cache.match("/"));
     if (stored) return stored;

@@ -3,15 +3,12 @@ import type { FurnitureItem, RoomPlan } from "./types";
 
 interface PlanoRow {
   id: string;
-  user_id: string;
   nombre: string;
   ancho_cm: number;
   largo_cm: number;
   muebles: FurnitureItem[];
   updated_at: string;
 }
-
-let cachedClient: SupabaseClient | null = null;
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -20,26 +17,16 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
-export function getSupabaseBrowserClient(): SupabaseClient | null {
-  if (!isSupabaseConfigured()) {
-    return null;
-  }
+export function getSupabaseBrowserClient(
+  getToken: () => Promise<string | null>,
+): SupabaseClient | null {
+  if (!isSupabaseConfigured()) return null;
 
-  if (!cachedClient) {
-    cachedClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL as string,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string,
-      {
-        auth: {
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: true,
-        },
-      },
-    );
-  }
-
-  return cachedClient;
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL as string,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string,
+    { accessToken: getToken },
+  );
 }
 
 function rowToRoomPlan(row: PlanoRow): RoomPlan {
@@ -53,14 +40,12 @@ function rowToRoomPlan(row: PlanoRow): RoomPlan {
   };
 }
 
-export async function listUserPlans(userId: string): Promise<RoomPlan[]> {
-  const supabase = getSupabaseBrowserClient();
+export async function listUserPlans(supabase: SupabaseClient | null): Promise<RoomPlan[]> {
   if (!supabase) return [];
 
   const { data, error } = await supabase
     .from("planos")
-    .select("id, user_id, nombre, ancho_cm, largo_cm, muebles, updated_at")
-    .eq("user_id", userId)
+    .select("id, nombre, ancho_cm, largo_cm, muebles, updated_at")
     .order("updated_at", { ascending: false });
 
   if (error) {
@@ -71,10 +56,10 @@ export async function listUserPlans(userId: string): Promise<RoomPlan[]> {
 }
 
 export async function saveUserPlan(
+  supabase: SupabaseClient | null,
   userId: string,
   plan: RoomPlan,
 ): Promise<RoomPlan> {
-  const supabase = getSupabaseBrowserClient();
   if (!supabase) {
     throw new Error("Supabase no está configurado en las variables de entorno.");
   }
@@ -89,8 +74,7 @@ export async function saveUserPlan(
         muebles: plan.items,
       })
       .eq("id", plan.id)
-      .eq("user_id", userId)
-      .select("id, user_id, nombre, ancho_cm, largo_cm, muebles, updated_at")
+        .select("id, nombre, ancho_cm, largo_cm, muebles, updated_at")
       .single();
 
     if (error) {
@@ -103,13 +87,13 @@ export async function saveUserPlan(
   const { data, error } = await supabase
     .from("planos")
     .insert({
-      user_id: userId,
+      clerk_user_id: userId,
       nombre: plan.name.trim() || "Mi cuarto",
       ancho_cm: Math.round(plan.width),
       largo_cm: Math.round(plan.height),
       muebles: plan.items,
     })
-    .select("id, user_id, nombre, ancho_cm, largo_cm, muebles, updated_at")
+    .select("id, nombre, ancho_cm, largo_cm, muebles, updated_at")
     .single();
 
   if (error) {
@@ -120,17 +104,17 @@ export async function saveUserPlan(
 }
 
 export async function deleteUserPlan(
-  userId: string,
+  supabase: SupabaseClient | null,
   planId: string,
 ): Promise<void> {
-  const supabase = getSupabaseBrowserClient();
   if (!supabase) return;
 
   const { error } = await supabase
     .from("planos")
     .delete()
     .eq("id", planId)
-    .eq("user_id", userId);
+    .select("id")
+    .single();
 
   if (error) {
     throw new Error(error.message);

@@ -1,5 +1,5 @@
-import { Editor } from "@/components/Editor";
+import { ClerkEditor } from "@/components/ClerkEditor";
 
 export default function Page() {
-  return <Editor />;
+  return <ClerkEditor />;
 }
